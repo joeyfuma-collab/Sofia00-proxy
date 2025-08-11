@@ -1,0 +1,17 @@
+{
+  "name": "sofia00-yt-audio-proxy",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Minimal yt-dlp based audio proxy for Sofia 00 Beatmaker (YouTube/SoundCloud/etc.).",
+  "main": "proxy.js",
+  "scripts": {
+    "start": "node proxy.js",
+    "dev": "node proxy.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "morgan": "^1.10.0",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0"
+  }
+}
