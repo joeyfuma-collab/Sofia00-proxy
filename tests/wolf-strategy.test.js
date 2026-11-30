@@ -29,7 +29,9 @@ test("stale or absent Coinbase quote blocks any directional setup",()=>{
   const stale={price:61000,receivedAt:new Date(now-60000).toISOString()};
   const d=analyzeWolfWindow(candles(),stale,now);
   assert.equal(d.feedFresh,false);
-  assert.equal(d.decision,"NO TRADE — LIVE QUOTE STALE");
+  assert.equal(d.action,"WAIT");
+  assert.equal(d.decision,"WAIT");
+  assert.match(d.instructions,/quote is stale/i);
 });
 test("insufficient candle history is rejected",()=>{
   assert.throws(()=>analyzeWolfWindow(candles(50),quote),/at least 100/i);
