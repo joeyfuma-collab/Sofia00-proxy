@@ -1,0 +1,1 @@
+import test from "node:test";import assert from "node:assert/strict";import{validateProduct}from"../src/coinbase-data.js";test("Coinbase adapter accepts supported spot pairs",()=>assert.equal(validateProduct("BTC-USD"),"BTC-USD"));test("Coinbase adapter rejects non-crypto/demo tickers",()=>assert.throws(()=>validateProduct("SPY")));
