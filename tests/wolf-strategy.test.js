@@ -19,7 +19,7 @@ test("WOLF creates a complete BTC 15m analysis with specialist checks",()=>{
   assert.equal(d.window.startMs,Date.UTC(2026,10,30,12,0));
   assert.equal(d.window.endMs,Date.UTC(2026,10,30,12,15));
   assert.equal(d.window.secondsRemaining,450);
-  assert.equal(d.agents.length,5);
+  assert.equal(d.agents.length,7);
   assert.ok(Number.isFinite(d.indicators.rsi));
   assert.ok(d.indicators.fibonacci);
   assert.equal(d.contractExecution.available,false);
@@ -27,6 +27,9 @@ test("WOLF creates a complete BTC 15m analysis with specialist checks",()=>{
   assert.equal(d.action,"WAIT");
   assert.equal(d.tradeStatus,"WAIT");
   assert.equal(d.entryPlan.status,"WAIT");
+  assert.ok(d.agents.some(a=>a.name==="SCALP TIMING"));
+  assert.ok(d.agents.some(a=>a.name==="RISK CHECK"));
+  assert.ok(d.agents.some(a=>a.name==="CHIEF STRATEGIST"));
   assert.equal(d.exitPlan.status,"UNAVAILABLE");
 });
 test("stale or absent Coinbase quote blocks any directional setup",()=>{
@@ -47,4 +50,13 @@ test("quarter-hour window rolls exactly on boundary",()=>{
   assert.equal(d.window.startMs,now);
   assert.equal(d.window.endMs,now+900000);
   assert.equal(d.window.secondsRemaining,900);
+});
+
+test("reference-only contract quotes never authorize a real-money entry",()=>{
+  const now=Date.UTC(2026,10,30,12,7);
+  const referenceOnly={available:false,referenceQuotesAvailable:true,coinbaseExecutableVerified:false,quotes:{yesAsk:0.5,yesBid:0.49,noAsk:0.51,noBid:0.5},fees:{calculationVerified:true,feeMultiplier:1},market:{ticker:"TEST"}};
+  const d=analyzeWolfWindow(candles(),quote,now,referenceOnly,1,candles().slice(-60));
+  assert.equal(d.marketSignal,"WAIT");
+  assert.equal(d.entryPlan.status,"WAIT");
+  assert.equal(d.contractExecution.coinbaseExecutableVerified,false);
 });
