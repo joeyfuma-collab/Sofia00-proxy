@@ -9,7 +9,7 @@ function fee(price,qty,mult){return feeFor(price,qty,mult,"taker");}
 function netRoi(entry,exit,qty,mult,cost){const exitFee=fee(exit,qty,mult);return exitFee===null?null:((qty*exit-exitFee-cost)/cost)*100;}
 function makePlan(side,contract,budget,closeMs,now){
  const q=contract?.quotes,ask=side==="UP"?q?.yesAsk:q?.noAsk,bid=side==="UP"?q?.yesBid:q?.noBid,mult=contract?.fees?.feeMultiplier;
- if(!contract?.referenceQuotesAvailable||!contract?.fees?.calculationVerified||!Number.isFinite(ask)||!Number.isFinite(bid)||!Number.isFinite(mult)||ask<=0||ask>=1||bid<=0||bid>=1||bid>ask||!Number.isFinite(budget)||budget<1)return{status:"UNAVAILABLE",reason:"WOLF needs a verified live contract quote and fee formula before estimating an entry."};
+ if(!contract?.available||contract?.coinbaseExecutableVerified!==true||!contract?.referenceQuotesAvailable||!contract?.fees?.calculationVerified||!Number.isFinite(ask)||!Number.isFinite(bid)||!Number.isFinite(mult)||ask<=0||ask>=1||bid<=0||bid>=1||bid>ask||!Number.isFinite(budget)||budget<1)return{status:"UNAVAILABLE",reason:"WOLF needs a verified live contract quote and fee formula before estimating an entry."};
  let qty=0,cost=0,entryFee=0;
  for(let cents=1;cents<=Math.floor(budget*100);cents++){const candidate=cents/100,cf=fee(ask,candidate,mult),total=candidate*ask+cf;if(cf!==null&&total<=budget+1e-9){qty=candidate;cost=total;entryFee=cf}else if(total>budget)break;}
  if(!qty)return{status:"NO_TRADE",reason:"Your budget is too small to cover even the smallest quoted contract and estimated fee."};
@@ -45,7 +45,7 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
  if(microDirection==="UNKNOWN")reasons.push("There is not enough one-minute price history to time an entry.");
  else if((higher&&!microUp)||(lower&&!microDown))reasons.push("The last few minutes have not confirmed the 15-minute direction.");
  const candidatePlan=directionalSignal==="WAIT"?{status:"WAIT",reason:"No clear entry signal right now."}:makePlan(direction,contract,budget,currentEnd,now);
- const marketSignal=candidatePlan.status==="INDICATIVE_PLAN"?directionalSignal:"WAIT";
+ const marketSignal=candidatePlan.status==="INDICATIVE_PLAN"&&contract?.available===true&&contract?.coinbaseExecutableVerified===true?directionalSignal:"WAIT";
  const plan=candidatePlan;
  if(directionalSignal!=="WAIT"&&plan.status!=="INDICATIVE_PLAN")reasons.push("The chart points "+direction.toLowerCase()+", but live contract prices or fee details are not ready for a safe estimate.");
  const currentWindowEnd=new Date(currentEnd).toISOString(),exitPlan=plan.status==="INDICATIVE_PLAN"?{status:"INDICATIVE",targetRoiPercent:plan.targetRoiPercent,stopLossRoiPercent:plan.stopLossRoiPercent,targetExitBid:plan.estimatedTargetExitBid,stopExitBid:plan.estimatedStopExitBid,latestExitTime:plan.latestExitTime}: {status:"UNAVAILABLE",reason:plan.reason};
@@ -54,7 +54,10 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
   {name:"FIBONACCI",stance:fib?"PRICE LEVELS READY":"UNAVAILABLE",detail:fib?"WOLF mapped recent pullback levels to see where price may pause.":"Not enough price history to map levels."},
   {name:"MOMENTUM",stance:m.trend+" · RSI "+round(r,1),detail:m.trend==="UP"?"Recent buying pressure is stronger.":"Recent buying pressure is weak or fading."},
   {name:"PRICE ACTION",stance:s.label,detail:s.label==="MOVING UP"?"Recent highs and lows are both rising.":s.label==="MOVING DOWN"?"Recent highs and lows are both falling.":"Recent highs and lows do not show a clear direction."},
-  {name:"TRADE PLAN",stance:plan.status,detail:plan.status==="INDICATIVE_PLAN"?"A reference-price plan is ready. Check Coinbase's final price and fee before entering.":"No safe entry/exit estimate is available from the current contract feed."}
+  {name:"MARKET STRUCTURE",stance:s.label,detail:s.label==="MOVING UP"?"Recent highs and lows are both rising.":s.label==="MOVING DOWN"?"Recent highs and lows are both falling.":"Recent highs and lows do not show a clear direction."},
+  {name:"SCALP TIMING",stance:microDirection,detail:microDirection==="UP"||microDirection==="DOWN"?"One-minute averages show short-term direction; this alone does not authorize an entry.":"Short-term timing is unclear."},
+  {name:"RISK CHECK",stance:contract?.coinbaseExecutableVerified===true?"EXECUTION DATA VERIFIED":"BLOCKED",detail:contract?.coinbaseExecutableVerified===true?"Checking live executable contract prices and fees.":"Coinbase executable contract prices and fees are not verified, so WOLF blocks real-money entry instructions."},
+  {name:"CHIEF STRATEGIST",stance:marketSignal,detail:marketSignal==="WAIT"?"No trade is authorized. Wait for aligned signals and verified Coinbase execution data.":"All required checks passed for this setup."}
  ];
  let commentary;
  if(!fresh)commentary="I can't give you a fresh call yet. The live Bitcoin price is out of date, so I'm waiting for a clean update.";
