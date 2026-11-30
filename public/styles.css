@@ -5,3 +5,5 @@
 .alerts small{font-size:9px;color:var(--muted);max-width:230px;text-align:right}
 .contract-details{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:6px;background:#0b131a;color:#c0cad3;font-size:11px;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:600px){.header-tools{align-items:flex-end}.alerts small{max-width:160px}}
+
+.trade-plan{white-space:pre-line;background:#0b131a;border:1px solid var(--line);border-left:3px solid var(--green);border-radius:6px;padding:14px;margin:14px 0;color:#dce5ec;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
