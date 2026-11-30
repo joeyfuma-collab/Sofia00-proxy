@@ -1,59 +1,57 @@
 import {ema,rsi} from "./engine.js";
-
+import {feeFor} from "./kalshi-data.js";
 const round=(n,d=2)=>Number(n.toFixed(d));
-function pivots(candles,span=2){
-  const highs=[],lows=[];
-  for(let i=span;i<candles.length-span;i++){
-    const c=candles[i],left=candles.slice(i-span,i),right=candles.slice(i+1,i+span+1);
-    if(left.every(x=>c.high>x.high)&&right.every(x=>c.high>x.high))highs.push({index:i,price:c.high});
-    if(left.every(x=>c.low<x.low)&&right.every(x=>c.low<x.low))lows.push({index:i,price:c.low});
-  }
-  return {highs,lows};
+function pivots(candles,span=2){const highs=[],lows=[];for(let i=span;i<candles.length-span;i++){const c=candles[i],left=candles.slice(i-span,i),right=candles.slice(i+1,i+span+1);if(left.every(x=>c.high>x.high)&&right.every(x=>c.high>x.high))highs.push({index:i,price:c.high});if(left.every(x=>c.low<x.low)&&right.every(x=>c.low<x.low))lows.push({index:i,price:c.low});}return{highs,lows};}
+function structure(p){const h=p.highs.slice(-2),l=p.lows.slice(-2);if(h.length<2||l.length<2)return{label:"NOT CLEAR YET",higherHighs:null,higherLows:null,lowerHighs:null,lowerLows:null};const hh=h[1].price>h[0].price,hl=l[1].price>l[0].price,lh=h[1].price<h[0].price,ll=l[1].price<l[0].price;return{label:hh&&hl?"MOVING UP":lh&&ll?"MOVING DOWN":"MIXED",higherHighs:hh,higherLows:hl,lowerHighs:lh,lowerLows:ll};}
+function macd(values){const a=ema(values,12),b=ema(values,26),line=a.map((v,i)=>v-b[i]),sig=ema(line.slice(25),9),signal=sig.at(-1)??0;return{line:round(line.at(-1)),signal:round(signal),histogram:round(line.at(-1)-signal),trend:line.at(-1)>signal?"UP":"DOWN"};}
+function atr(candles,n=14){const s=candles.slice(-(n+1)),tr=s.slice(1).map((c,i)=>Math.max(c.high-c.low,Math.abs(c.high-s[i].close),Math.abs(c.low-s[i].close)));return tr.reduce((a,b)=>a+b,0)/(tr.length||1);}
+function fee(price,qty,mult){return feeFor(price,qty,mult,"taker");}
+function netRoi(entry,exit,qty,mult,cost){const exitFee=fee(exit,qty,mult);return exitFee===null?null:((qty*exit-exitFee-cost)/cost)*100;}
+function makePlan(side,contract,budget,closeMs,now){
+ const q=contract?.quotes,ask=side==="UP"?q?.yesAsk:q?.noAsk,bid=side==="UP"?q?.yesBid:q?.noBid,mult=contract?.fees?.feeMultiplier;
+ if(!contract?.referenceQuotesAvailable||!contract?.fees?.calculationVerified||!Number.isFinite(ask)||!Number.isFinite(bid)||!Number.isFinite(mult)||ask<=0||ask>=1||bid<=0||bid>=1||bid>ask||!Number.isFinite(budget)||budget<1)return{status:"UNAVAILABLE",reason:"WOLF needs a verified live contract quote and fee formula before estimating an entry."};
+ let qty=0,cost=0,entryFee=0;
+ for(let cents=1;cents<=Math.floor(budget*100);cents++){const candidate=cents/100,cf=fee(ask,candidate,mult),total=candidate*ask+cf;if(cf!==null&&total<=budget+1e-9){qty=candidate;cost=total;entryFee=cf}else if(total>budget)break;}
+ if(!qty)return{status:"NO_TRADE",reason:"Your budget is too small to cover even the smallest quoted contract and estimated fee."};
+ const targetRoi=20,stopRoi=-20;
+ function solve(target,low,high,wantAbove){let answer=null;for(let i=0;i<45;i++){const mid=(low+high)/2,roi=netRoi(ask,mid,qty,mult,cost);if(roi===null)break;if(wantAbove){if(roi>=target){answer=mid;high=mid}else low=mid}else{if(roi<=target){answer=mid;low=mid}else high=mid;}}return answer===null?null:round(answer,4);}
+ const targetPrice=solve(targetRoi,ask,1,true),stopPrice=solve(stopRoi,0,bid,false);
+ const deadline=Math.max(now,closeMs-60000);
+ return{status:targetPrice!==null&&stopPrice!==null?"INDICATIVE_PLAN":"NO_TRADE",side,contractTicker:contract.market.ticker,referenceOnly:true,budget:round(budget),entryAsk:ask,estimatedContracts:qty,estimatedEntryFee:entryFee,estimatedTotalCost:round(cost,2),targetRoiPercent:targetRoi,estimatedTargetExitBid:targetPrice,estimatedTargetProfit:targetPrice===null?null:round(cost*targetRoi/100,2),stopLossRoiPercent:stopRoi,estimatedStopExitBid:stopPrice,latestExitTime:new Date(deadline).toISOString(),exitRule:"Sell earlier if the target or stop price is reached. If neither is reached, do not hold into the final settlement minute; review and exit before the deadline.",estimatedSellFeeAtTarget:targetPrice===null?null:fee(targetPrice,qty,mult),feeNote:"Estimated with Kalshi's published series fee formula. Coinbase's order preview is the final fee and execution check.",reason:"Indicative plan only: public Kalshi prices are not a confirmed Coinbase fill price."};
 }
-function structure(p){
-  const h=p.highs.slice(-2),l=p.lows.slice(-2);
-  if(h.length<2||l.length<2)return {label:"INSUFFICIENT SWINGS",higherHighs:null,higherLows:null,lowerHighs:null,lowerLows:null};
-  const higherHighs=h[1].price>h[0].price,higherLows=l[1].price>l[0].price,lowerHighs=h[1].price<h[0].price,lowerLows=l[1].price<l[0].price;
-  return {label:higherHighs&&higherLows?"HIGHER HIGHS / HIGHER LOWS":lowerHighs&&lowerLows?"LOWER HIGHS / LOWER LOWS":"MIXED / RANGE",higherHighs,higherLows,lowerHighs,lowerLows};
-}
-function macd(values){const a=ema(values,12),b=ema(values,26),line=a.map((v,i)=>v-b[i]),sig=ema(line.slice(25),9);const signal=sig.at(-1)??0;return {line:round(line.at(-1)),signal:round(signal),histogram:round(line.at(-1)-signal),trend:line.at(-1)>signal?"BULLISH":"BEARISH"}}
-function atr(candles,n=14){const s=candles.slice(-(n+1));const tr=s.slice(1).map((c,i)=>Math.max(c.high-c.low,Math.abs(c.high-s[i].close),Math.abs(c.low-s[i].close)));return tr.reduce((a,b)=>a+b,0)/(tr.length||1)}
-export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null){
-  if(!Array.isArray(candles)||candles.length<100)throw Error("WOLF needs at least 100 completed Coinbase 15-minute candles.");
-  const closes=candles.map(c=>Number(c.close)),last=candles.at(-1),fast=ema(closes,9),slow=ema(closes,21),r=rsi(closes,14),m=macd(closes),p=pivots(candles.slice(-160)),s=structure(p);
-  const recent=candles.slice(-21,-1),avgVol=recent.reduce((a,c)=>a+(c.volume||0),0)/(recent.length||1),volRatio=avgVol?(last.volume||0)/avgVol:0;
-  const swingHigh=Math.max(...candles.slice(-96).map(c=>c.high)),swingLow=Math.min(...candles.slice(-96).map(c=>c.low)),range=swingHigh-swingLow;
-  const fib=range>0?{zero:swingHigh,236:swingHigh-range*.236,382:swingHigh-range*.382,500:swingHigh-range*.5,618:swingHigh-range*.618,786:swingHigh-range*.786,one:swingLow}:null;
-  const trend=fast.at(-1)>slow.at(-1)?"BULLISH":fast.at(-1)<slow.at(-1)?"BEARISH":"NEUTRAL";
-  const structureBull=s.label==="HIGHER HIGHS / HIGHER LOWS",structureBear=s.label==="LOWER HIGHS / LOWER LOWS";
-  const trendBull=trend==="BULLISH"&&m.trend==="BULLISH",trendBear=trend==="BEARISH"&&m.trend==="BEARISH";
-  const rsiOk=r>=38&&r<=72,volOk=volRatio>=1.0;
-  const higher=trendBull&&rsiOk&&!structureBear,lower=trendBear&&rsiOk&&!structureBull;
-  const alignment=higher?"BULLISH":lower?"BEARISH":"MIXED";
-  const reasons=[];
-  if(!trendBull&&!trendBear)reasons.push("EMA 9/21 and MACD are not aligned");
-  if(!rsiOk)reasons.push("RSI is outside the 38–72 momentum range");
-  if(structureBear&&trendBull)reasons.push("swing structure is bearish against the bullish trend");
-  if(structureBull&&trendBear)reasons.push("swing structure is bullish against the bearish trend");
-  if(!volOk)reasons.push("latest completed candle volume is below its 20-candle average");
-  const currentStart=Math.floor(now/900000)*900000,currentEnd=currentStart+900000;
-  const quoteAge=quote.receivedAt?Math.max(0,now-new Date(quote.receivedAt).getTime()):Infinity;
-  const fresh=Number.isFinite(Number(quote.price))&&quoteAge<30000;
-  const directional=(higher||lower);
-  const direction=directional?(higher?"UP":"DOWN"):"NEUTRAL";
-  const marketSignal=!fresh?"WAIT":higher?"BUY UP":lower?"BUY DOWN":"WAIT";
-  // Directional market analysis is separate from permission to risk money.
-  // Real entry/exit/ROI instructions require verified executable contract quotes and fees.
-  const executionVerified=contract?.available===true&&contract?.coinbaseExecutableVerified===true&&contract?.referenceQuotesAvailable===true;
-  const decision="WAIT";
-  const agents=[
-    {name:"TREND",stance:trend,detail:"EMA 9 "+round(fast.at(-1))+" vs EMA 21 "+round(slow.at(-1))+" on completed 15m candles."},
-    {name:"FIBONACCI",stance:fib?"LEVELS MAPPED":"UNAVAILABLE",detail:fib?"Recent 24h swing retracement levels: 38.2% "+round(fib[382])+" · 50% "+round(fib[500])+" · 61.8% "+round(fib[618])+".":"Not enough range data."},
-    {name:"MOMENTUM",stance:m.trend+" · RSI "+round(r,1),detail:"MACD histogram "+m.histogram+"; RSI checks avoid chasing extremes."},
-    {name:"STRUCTURE",stance:s.label,detail:"Recent confirmed swing highs/lows; volume "+round(volRatio,2)+"x its previous 20-candle average."},
-    {name:"SCALP / RISK",stance:"DISABLED — NO LIVE CONTRACT QUOTE",detail:"WOLF cannot calculate contract mark-to-market, multiplier, fees or a profitable scalp exit without the actual contract bid/ask stream."}
-  ];
-  return {symbol:"BTC-USD",action:decision,marketSignal,tradeStatus:executionVerified?"CHECKING_ENTRY_PRICE":"BLOCKED — CONTRACT EXECUTION NOT VERIFIED",marketBias:direction,spotPrice:Number(quote.price),quoteAsOf:quote.marketTime||quote.receivedAt,quoteReceivedAt:quote.receivedAt,quoteAgeMs:quoteAge,feedFresh:fresh,source:"COINBASE EXCHANGE PUBLIC REST",generatedAt:new Date(now).toISOString(),window:{start:new Date(currentStart).toISOString(),end:new Date(currentEnd).toISOString(),startMs:currentStart,endMs:currentEnd,secondsRemaining:Math.max(0,Math.ceil((currentEnd-now)/1000))},decision,directionBias:direction,marketAlignment:alignment,indicators:{rsi:round(r,1),ema9:round(fast.at(-1)),ema21:round(slow.at(-1)),macd:m,atr15m:round(atr(candles)),volumeRatio:round(volRatio,2),structure:s,fibonacci:fib,support:round(Math.min(...candles.slice(-32).map(c=>c.low))),resistance:round(Math.max(...candles.slice(-32).map(c=>c.high)))},agents,contractExecution:{available:executionVerified,source:contract?.source||"KALSHI PUBLIC REST",referenceQuotesAvailable:contract?.referenceQuotesAvailable===true,coinbaseExecutableVerified:false,reason:contract?.reason||"Live Kalshi contract quotes are not available.",market:contract?.market||null,quotes:contract?.quotes||null,settlement:contract?.settlement||null,fees:contract?.fees||null},entryPlan:{status:executionVerified?"AWAITING_PRICE_CHECK":"UNAVAILABLE",plannedExitAt:new Date(currentEnd).toISOString(),note:"A timed exit and ROI target require the actual contract entry ask, live exit bid, fees and settlement rules."},
-    exitPlan:{status:"UNAVAILABLE",targetExitAt:null,targetRoiPercent:null,stopLossRoiPercent:null,reason:"No verified executable contract bid/ask and fee schedule."},
-    instructions:!fresh?"WAIT — Coinbase quote is stale.":!directional?"WAIT — trend and momentum are not aligned. "+(reasons.slice(0,2).join("; ")||"Market conditions are mixed")+".":(higher?"Directional signal: BUY UP.":"Directional signal: BUY DOWN.")+" Do not place the contract yet. The contract execution feed and fee calculation are not verified, so WOLF cannot responsibly give an entry price, exit time or ROI target." ,analysisReasons:reasons,candles:candles.slice(-100),latestClosedCandle:last.time,disclaimer:"Rule-based technical checks, not calibrated probabilities or guaranteed predictions. Manual execution only; no orders are placed."};
+export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,budget=1){
+ if(!Array.isArray(candles)||candles.length<100)throw Error("WOLF needs at least 100 completed Coinbase 15-minute candles.");
+ const closes=candles.map(c=>Number(c.close)),last=candles.at(-1),fast=ema(closes,9),slow=ema(closes,21),r=rsi(closes,14),m=macd(closes),p=pivots(candles.slice(-160)),s=structure(p);
+ const recent=candles.slice(-21,-1),avgVol=recent.reduce((a,c)=>a+(c.volume||0),0)/(recent.length||1),volRatio=avgVol?(last.volume||0)/avgVol:0;
+ const swingHigh=Math.max(...candles.slice(-96).map(c=>c.high)),swingLow=Math.min(...candles.slice(-96).map(c=>c.low)),range=swingHigh-swingLow;
+ const fib=range>0?{zero:swingHigh,236:swingHigh-range*.236,382:swingHigh-range*.382,500:swingHigh-range*.5,618:swingHigh-range*.618,786:swingHigh-range*.786,one:swingLow}:null;
+ const trend=fast.at(-1)>slow.at(-1)?"UP":fast.at(-1)<slow.at(-1)?"DOWN":"FLAT";
+ const trendUp=trend==="UP"&&m.trend==="UP",trendDown=trend==="DOWN"&&m.trend==="DOWN",rsiOk=r>=38&&r<=72;
+ const higher=trendUp&&rsiOk&&s.label!=="MOVING DOWN",lower=trendDown&&rsiOk&&s.label!=="MOVING UP";
+ const currentStart=Math.floor(now/900000)*900000,currentEnd=currentStart+900000;
+ const quoteAge=quote?.receivedAt?Math.max(0,now-new Date(quote.receivedAt).getTime()):Infinity;
+ const fresh=Number.isFinite(Number(quote?.price))&&quoteAge<30000;
+ const marketSignal=!fresh?"WAIT":higher?"BUY UP":lower?"BUY DOWN":"WAIT";
+ const direction=higher?"UP":lower?"DOWN":"NEUTRAL";
+ const reasons=[];
+ if(!trendUp&&!trendDown)reasons.push("The short trend and momentum do not agree yet.");
+ if(!rsiOk)reasons.push("Bitcoin has moved too far too fast for a fresh entry.");
+ if((trendUp&&s.label==="MOVING DOWN")||(trendDown&&s.label==="MOVING UP"))reasons.push("Recent price swings are pointing the other way.");
+ if(!fresh)reasons.push("The latest Coinbase price is out of date.");
+ const plan=marketSignal==="WAIT"?{status:"WAIT",reason:"No clear entry signal right now."}:makePlan(direction,contract,budget,currentEnd,now);
+ const currentWindowEnd=new Date(currentEnd).toISOString(),exitPlan=plan.status==="INDICATIVE_PLAN"?{status:"INDICATIVE",targetRoiPercent:plan.targetRoiPercent,stopLossRoiPercent:plan.stopLossRoiPercent,targetExitBid:plan.estimatedTargetExitBid,stopExitBid:plan.estimatedStopExitBid,latestExitTime:plan.latestExitTime}: {status:"UNAVAILABLE",reason:plan.reason};
+ const agents=[
+  {name:"TREND",stance:trend,detail:trend==="UP"?"Bitcoin's recent average price is above its slower average.":trend==="DOWN"?"Bitcoin's recent average price is below its slower average.":"The short-term averages are almost level."},
+  {name:"FIBONACCI",stance:fib?"PRICE LEVELS READY":"UNAVAILABLE",detail:fib?"WOLF mapped recent pullback levels to see where price may pause.":"Not enough price history to map levels."},
+  {name:"MOMENTUM",stance:m.trend+" · RSI "+round(r,1),detail:m.trend==="UP"?"Recent buying pressure is stronger.":"Recent buying pressure is weak or fading."},
+  {name:"PRICE ACTION",stance:s.label,detail:s.label==="MOVING UP"?"Recent highs and lows are both rising.":s.label==="MOVING DOWN"?"Recent highs and lows are both falling.":"Recent highs and lows do not show a clear direction."},
+  {name:"TRADE PLAN",stance:plan.status,detail:plan.status==="INDICATIVE_PLAN"?"A reference-price plan is ready. Check Coinbase's final price and fee before entering.":"No safe entry/exit estimate is available from the current contract feed."}
+ ];
+ let commentary;
+ if(!fresh)commentary="I can't give you a fresh call yet. The live Bitcoin price is out of date, so I'm waiting for a clean update.";
+ else if(marketSignal==="WAIT")commentary="I'm waiting. Bitcoin doesn't have a clear enough direction right now. I don't want to send you into a trade while the signals disagree. "+(reasons[0]||"I'll check again shortly");
+ else if(plan.status==="INDICATIVE_PLAN")commentary="Bitcoin is leaning "+(direction==="UP"?"up":"down")+", and the recent momentum agrees. I found a matching 15-minute contract and worked out an estimated plan using its current public prices. Check the price and fee shown by Coinbase before you enter. I'll keep watching for the exit target, the loss limit, or another fresh setup.";
+ else commentary="Bitcoin is leaning "+(direction==="UP"?"up":"down")+", but I can't confirm a safe contract price and fee yet. Don't enter based on the Bitcoin chart alone. I'll keep checking and tell you when the contract information is ready.";
+ const executionReason=contract?.reason||"The live contract price is not available.";
+ return {symbol:"BTC-USD",action:"WAIT",marketSignal,tradeStatus:plan.status,marketBias:direction,spotPrice:Number(quote.price),quoteAsOf:quote.marketTime||quote.receivedAt,quoteReceivedAt:quote.receivedAt,quoteAgeMs:quoteAge,feedFresh:fresh,source:"COINBASE EXCHANGE PUBLIC REST",generatedAt:new Date(now).toISOString(),window:{start:new Date(currentStart).toISOString(),end:currentWindowEnd,startMs:currentStart,endMs:currentEnd,secondsRemaining:Math.max(0,Math.ceil((currentEnd-now)/1000))},decision:"WAIT",directionBias:direction,marketAlignment:higher?"BULLISH":lower?"BEARISH":"MIXED",indicators:{rsi:round(r,1),ema9:round(fast.at(-1)),ema21:round(slow.at(-1)),macd:m,atr15m:round(atr(candles)),volumeRatio:round(volRatio,2),structure:s,fibonacci:fib,support:round(Math.min(...candles.slice(-32).map(c=>c.low))),resistance:round(Math.max(...candles.slice(-32).map(c=>c.high)))},agents,contractExecution:{available:false,source:contract?.source||"KALSHI PUBLIC MARKET DATA",referenceQuotesAvailable:contract?.referenceQuotesAvailable===true,coinbaseExecutableVerified:false,reason:executionReason,market:contract?.market||null,quotes:contract?.quotes||null,settlement:contract?.settlement||null,fees:contract?.fees||null},entryPlan:plan,exitPlan,commentary,instructions:commentary,analysisReasons:reasons,candles:candles.slice(-100),latestClosedCandle:last.time,disclaimer:"Rule-based analysis, not guaranteed predictions. Contract prices and fees are indicative until confirmed in Coinbase. Manual execution only; WOLF never places orders."};
 }
