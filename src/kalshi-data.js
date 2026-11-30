@@ -10,6 +10,16 @@ async function getJson(path,ttl=0){
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null};
 const time=v=>{const n=Date.parse(v);return Number.isFinite(n)?n:null};
 const roundUpCent=n=>Math.ceil((n-1e-10)*100)/100;
+const best=levels=>{
+ if(!Array.isArray(levels)||!levels.length)return null;
+ const valid=levels.map(x=>({price:num(x?.[0]),size:num(x?.[1])})).filter(x=>x.price!==null&&x.size!==null&&x.size>0);
+ return valid.length?valid.reduce((a,b)=>b.price>a.price?b:a):null;
+};
+export function deriveBinaryQuotes(book){
+ const yes=best(book?.yes_dollars||book?.yes||[]),no=best(book?.no_dollars||book?.no||[]);
+ return {yesBid:yes?.price??null,yesBidSize:yes?.size??0,noBid:no?.price??null,noBidSize:no?.size??0,yesAsk:no?+(1-no.price).toFixed(4):null,yesAskSize:no?.size??0,noAsk:yes?+(1-yes.price).toFixed(4):null,noAskSize:yes?.size??0};
+}
+
 export function feeFor(price,contracts,multiplier=1,kind="taker"){
  if(!Number.isFinite(price)||!Number.isFinite(contracts)||contracts<=0)return null;
  return roundUpCent(Math.max(0,multiplier)*(kind==="maker"?.0175:.07)*contracts*price*(1-price));
