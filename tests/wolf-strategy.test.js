@@ -22,7 +22,12 @@ test("WOLF creates a complete BTC 15m analysis with specialist checks",()=>{
   assert.equal(d.agents.length,5);
   assert.ok(Number.isFinite(d.indicators.rsi));
   assert.ok(d.indicators.fibonacci);
-  assert.equal(d.contractExecution.available,false);\n  assert.ok(["BUY UP","BUY DOWN","WAIT"].includes(d.marketSignal));\n  assert.equal(d.action,"WAIT");\n  assert.equal(d.tradeStatus,"WAIT");\n  assert.equal(d.entryPlan.status,"WAIT");\n  assert.equal(d.exitPlan.status,"UNAVAILABLE");
+  assert.equal(d.contractExecution.available,false);
+  assert.ok(["BUY UP","BUY DOWN","WAIT"].includes(d.marketSignal));
+  assert.equal(d.action,"WAIT");
+  assert.equal(d.tradeStatus,"WAIT");
+  assert.equal(d.entryPlan.status,"WAIT");
+  assert.equal(d.exitPlan.status,"UNAVAILABLE");
 });
 test("stale or absent Coinbase quote blocks any directional setup",()=>{
   const now=Date.UTC(2026,10,30,12,7);
@@ -30,7 +35,8 @@ test("stale or absent Coinbase quote blocks any directional setup",()=>{
   const d=analyzeWolfWindow(candles(),stale,now);
   assert.equal(d.feedFresh,false);
   assert.equal(d.action,"WAIT");
-  assert.equal(d.decision,"WAIT");\n  assert.equal(d.marketSignal,"WAIT");
+  assert.equal(d.decision,"WAIT");
+  assert.equal(d.marketSignal,"WAIT");
   assert.match(d.instructions,/out of date/i);
 });
 test("insufficient candle history is rejected",()=>{
