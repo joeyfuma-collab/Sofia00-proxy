@@ -65,15 +65,16 @@ export async function getBtc15mContract(now=Date.now()){
     const quoteSides=[quotes.yesAsk,quotes.noAsk,quotes.yesBid,quotes.noBid].every(v=>v!==null&&v>0&&v<1);
     const spreadYes=quotes.yesAsk!==null&&quotes.yesBid!==null?+(quotes.yesAsk-quotes.yesBid).toFixed(4):null;
     const spreadNo=quotes.noAsk!==null&&quotes.noBid!==null?+(quotes.noAsk-quotes.noBid).toFixed(4):null;
-    const available=current&&quoteSides&&mapping.yesIsUp&&mapping.bitcoinReference&&mapping.brti;
+    const referenceQuotesAvailable=current&&quoteSides&&mapping.yesIsUp&&mapping.bitcoinReference&&mapping.brti;
+    const available=false;
     let reason="Live quotes found, but contract status, side mapping, or CF Benchmarks settlement source could not be fully verified.";
     if(!current)reason="The matching contract is not currently open.";
     else if(!quoteSides)reason="The live order book is missing a usable bid or ask on one or both sides.";
     else if(!mapping.yesIsUp||!mapping.bitcoinReference)reason="WOLF could not verify that YES means BTC UP from the market wording and rules.";
     else if(!mapping.brti)reason="The series settlement source did not explicitly identify CF Benchmarks BRTI; settlement mapping is not verified.";
-    else reason="Live Kalshi order-book quotes and CF Benchmarks settlement source are verified. WOLF still keeps BUY calls disabled until fee-adjusted predictions pass out-of-sample calibration.";
+    else reason="Live Kalshi reference quotes and CF Benchmarks settlement source are verified, but WOLF has not verified that this exact market and price are executable inside Coinbase. WAIT; no Coinbase trade call is allowed.";
     return {
-      available,source:"KALSHI PUBLIC REST ORDER BOOK",receivedAt,seriesTicker:SERIES,
+      available,referenceQuotesAvailable,coinbaseExecutableVerified:false,source:"KALSHI PUBLIC REST ORDER BOOK",receivedAt,seriesTicker:SERIES,
       market:{ticker:full.ticker,eventTicker:full.event_ticker,title:full.title||full.subtitle||"BTC 15-minute UP/DOWN",status:full.status,openTime:full.open_time,closeTime:full.close_time,secondsRemaining:Math.max(0,Math.ceil((time(full.close_time)-now)/1000)),strike:full.floor_strike??null,strikeType:full.strike_type??null,yesLabel:full.yes_sub_title??null,rules:full.rules_primary??null},
       quotes:{...quotes,yesSpread:spreadYes,noSpread:spreadNo},
       settlement:{sources:mapping.sourceNames,brtiVerified:mapping.brti,yesIsUp:mapping.yesIsUp},
