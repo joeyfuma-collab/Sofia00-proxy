@@ -25,16 +25,23 @@ export function analyzeWolfWindow(candles,quote,now=Date.now()){
   const swingHigh=Math.max(...candles.slice(-96).map(c=>c.high)),swingLow=Math.min(...candles.slice(-96).map(c=>c.low)),range=swingHigh-swingLow;
   const fib=range>0?{zero:swingHigh,236:swingHigh-range*.236,382:swingHigh-range*.382,500:swingHigh-range*.5,618:swingHigh-range*.618,786:swingHigh-range*.786,one:swingLow}:null;
   const trend=fast.at(-1)>slow.at(-1)?"BULLISH":fast.at(-1)<slow.at(-1)?"BEARISH":"NEUTRAL";
-  const higher=trend==="BULLISH"&&m.trend==="BULLISH"&&(s.label==="HIGHER HIGHS / HIGHER LOWS"||s.label==="MIXED / RANGE");
-  const lower=trend==="BEARISH"&&m.trend==="BEARISH"&&(s.label==="LOWER HIGHS / LOWER LOWS"||s.label==="MIXED / RANGE");
-  const volOk=volRatio>=1.15, rsiOk=r>=42&&r<=68;
+  const structureBull=s.label==="HIGHER HIGHS / HIGHER LOWS",structureBear=s.label==="LOWER HIGHS / LOWER LOWS";
+  const trendBull=trend==="BULLISH"&&m.trend==="BULLISH",trendBear=trend==="BEARISH"&&m.trend==="BEARISH";
+  const rsiOk=r>=38&&r<=72,volOk=volRatio>=1.0;
+  const higher=trendBull&&rsiOk&&!structureBear,lower=trendBear&&rsiOk&&!structureBull;
   const alignment=higher?"BULLISH":lower?"BEARISH":"MIXED";
+  const reasons=[];
+  if(!trendBull&&!trendBear)reasons.push("EMA 9/21 and MACD are not aligned");
+  if(!rsiOk)reasons.push("RSI is outside the 38–72 momentum range");
+  if(structureBear&&trendBull)reasons.push("swing structure is bearish against the bullish trend");
+  if(structureBull&&trendBear)reasons.push("swing structure is bullish against the bearish trend");
+  if(!volOk)reasons.push("latest completed candle volume is below its 20-candle average");
   const currentStart=Math.floor(now/900000)*900000,currentEnd=currentStart+900000;
   const quoteAge=quote.receivedAt?Math.max(0,now-new Date(quote.receivedAt).getTime()):Infinity;
   const fresh=Number.isFinite(Number(quote.price))&&quoteAge<30000;
-  const strong=(higher||lower)&&rsiOk&&volOk;
-  const direction=strong?(higher?"UP":"DOWN"):"NEUTRAL";
-  const decision=!fresh?"NO TRADE — LIVE QUOTE STALE":strong?"SETUP FORMING — CONTRACT QUOTE REQUIRED":"WAIT — NO CONFIRMED EDGE";
+  const directional=(higher||lower);
+  const direction=directional?(higher?"UP":"DOWN"):"NEUTRAL";
+  const decision=!fresh?"NO TRADE — LIVE QUOTE STALE":directional?(higher?"UP BIAS — WAIT FOR CONTRACT CONFIRMATION":"DOWN BIAS — WAIT FOR CONTRACT CONFIRMATION"):"WAIT — "+(reasons.slice(0,2).join("; ")||"no aligned setup");
   const agents=[
     {name:"TREND",stance:trend,detail:"EMA 9 "+round(fast.at(-1))+" vs EMA 21 "+round(slow.at(-1))+" on completed 15m candles."},
     {name:"FIBONACCI",stance:fib?"LEVELS MAPPED":"UNAVAILABLE",detail:fib?"Recent 24h swing retracement levels: 38.2% "+round(fib[382])+" · 50% "+round(fib[500])+" · 61.8% "+round(fib[618])+".":"Not enough range data."},
@@ -42,5 +49,5 @@ export function analyzeWolfWindow(candles,quote,now=Date.now()){
     {name:"STRUCTURE",stance:s.label,detail:"Recent confirmed swing highs/lows; volume "+round(volRatio,2)+"x its previous 20-candle average."},
     {name:"SCALP / RISK",stance:"DISABLED — NO LIVE CONTRACT QUOTE",detail:"WOLF cannot calculate contract mark-to-market, multiplier, fees or a profitable scalp exit without the actual contract bid/ask stream."}
   ];
-  return {symbol:"BTC-USD",spotPrice:Number(quote.price),quoteAsOf:quote.marketTime||quote.receivedAt,quoteReceivedAt:quote.receivedAt,quoteAgeMs:quoteAge,feedFresh:fresh,source:"COINBASE EXCHANGE PUBLIC REST",generatedAt:new Date(now).toISOString(),window:{start:new Date(currentStart).toISOString(),end:new Date(currentEnd).toISOString(),startMs:currentStart,endMs:currentEnd,secondsRemaining:Math.max(0,Math.ceil((currentEnd-now)/1000))},decision,directionBias:direction,marketAlignment:alignment,indicators:{rsi:round(r,1),ema9:round(fast.at(-1)),ema21:round(slow.at(-1)),macd:m,atr15m:round(atr(candles)),volumeRatio:round(volRatio,2),structure:s,fibonacci:fib,support:round(Math.min(...candles.slice(-32).map(c=>c.low))),resistance:round(Math.max(...candles.slice(-32).map(c=>c.high)))},agents,contractExecution:{available:false,reason:"No official live Coinbase prediction-contract bid/ask or multiplier feed is connected. Spot-price analysis alone cannot produce a valid BUY UP / BUY DOWN or scalp-exit instruction."},instructions:strong?"Directional conditions are aligning, but WAIT for contract quotes and a verified contract price before entering.":"Wait for trend, momentum, structure and volume to align. No contract entry is authorized.",candles:candles.slice(-100),latestClosedCandle:last.time,disclaimer:"Rule-based technical checks, not calibrated probabilities or guaranteed predictions. Manual execution only; no orders are placed."};
+  return {symbol:"BTC-USD",spotPrice:Number(quote.price),quoteAsOf:quote.marketTime||quote.receivedAt,quoteReceivedAt:quote.receivedAt,quoteAgeMs:quoteAge,feedFresh:fresh,source:"COINBASE EXCHANGE PUBLIC REST",generatedAt:new Date(now).toISOString(),window:{start:new Date(currentStart).toISOString(),end:new Date(currentEnd).toISOString(),startMs:currentStart,endMs:currentEnd,secondsRemaining:Math.max(0,Math.ceil((currentEnd-now)/1000))},decision,directionBias:direction,marketAlignment:alignment,indicators:{rsi:round(r,1),ema9:round(fast.at(-1)),ema21:round(slow.at(-1)),macd:m,atr15m:round(atr(candles)),volumeRatio:round(volRatio,2),structure:s,fibonacci:fib,support:round(Math.min(...candles.slice(-32).map(c=>c.low))),resistance:round(Math.max(...candles.slice(-32).map(c=>c.high)))},agents,contractExecution:{available:false,reason:"No official live Coinbase prediction-contract bid/ask or multiplier feed is connected. Spot-price analysis alone cannot produce a valid BUY UP / BUY DOWN or scalp-exit instruction."},instructions:!fresh?"Coinbase quote is stale. No signal until live data recovers.":directional?(higher?"Trend and momentum lean UP. This is a directional bias, not an entry: wait for the actual UP contract ask/bid, spread, fees and settlement terms before deciding.":"Trend and momentum lean DOWN. This is a directional bias, not an entry: wait for the actual DOWN contract ask/bid, spread, fees and settlement terms before deciding."):"No directional bias yet. "+(reasons.join("; ")||"The market factors are mixed")+". WOLF will reassess on the next update.",analysisReasons:reasons,candles:candles.slice(-100),latestClosedCandle:last.time,disclaimer:"Rule-based technical checks, not calibrated probabilities or guaranteed predictions. Manual execution only; no orders are placed."};
 }
