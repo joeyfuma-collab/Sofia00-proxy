@@ -39,10 +39,7 @@ if(d.marketSignal==="BUY UP"||d.marketSignal==="BUY DOWN"){
 lastDirectionalSignal=d.marketSignal||"WAIT";
 let planText="No entry plan yet. WOLF is waiting for a clear setup and verified public contract prices.";
 if(plan.status==="INDICATIVE_PLAN"){
- planText="WOLF SETUP: "+plan.side+" · Reference buy price "+money(plan.entryAsk)+" · About "+plan.estimatedContracts+" contracts · Estimated spend "+money(plan.estimatedTotalCost)+" including estimated entry fee.
-TAKE PROFIT: sell if the contract bid reaches "+money(plan.estimatedTargetExitBid)+" (about +"+plan.targetRoiPercent+"% before any Coinbase-specific fee difference).
-LIMIT LOSS: review an exit if the bid falls to "+money(plan.estimatedStopExitBid)+" (about "+plan.stopLossRoiPercent+"%).
-TIME LIMIT: if neither level is reached, plan to exit before "+new Date(plan.latestExitTime).toLocaleTimeString()+", ahead of the final settlement minute. These are estimates, not confirmed Coinbase fill prices.";
+ planText="WOLF SETUP: "+plan.side+" · Reference buy price "+money(plan.entryAsk)+" · About "+plan.estimatedContracts+" contracts · Estimated spend "+money(plan.estimatedTotalCost)+" including estimated entry fee. | TAKE PROFIT: sell if the contract bid reaches "+money(plan.estimatedTargetExitBid)+" (about +"+plan.targetRoiPercent+"% before any Coinbase-specific fee difference). | LIMIT LOSS: review an exit if the bid falls to "+money(plan.estimatedStopExitBid)+" (about "+plan.stopLossRoiPercent+"%). | TIME LIMIT: if neither level is reached, plan to exit before "+new Date(plan.latestExitTime).toLocaleTimeString()+", ahead of the final settlement minute. These are estimates, not confirmed Coinbase fill prices.";
 }
 if(activePlan&&activePlan.contractTicker===cm?.ticker&&activePlan.status==="INDICATIVE_PLAN"&&!activePlan.exitAlerted){
  const currentBid=activePlan.side==="UP"?cq?.yesBid:cq?.noBid;
