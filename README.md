@@ -44,3 +44,9 @@ Open http://localhost:3000. Local state persists in `.data/wolf.json`. Run `npm 
 - Dashboard includes a button to run the lab and display the report.
 - Current implementation still uses deterministic synthetic candles. The results are a software demonstration only, not evidence of edge or expected returns. Do not use its outputs for live trading.
 - The strategy is deliberately a baseline, not an autonomous execution agent. Next required work is a real timestamped market-data adapter, data-quality checks, walk-forward/out-of-sample evaluation, funding and liquidation modelling, and paper-forward testing.
+
+
+## Live market data update
+WOLF v0.2 uses Coinbase Exchange public REST endpoints for real BTC-USD, ETH-USD, SOL-USD and XRP-USD spot quotes and completed 15-minute OHLCV candles. Market cards refresh every 10 seconds; the analysis lab downloads up to 600 real 15-minute candles and checks 15m/1h/4h alignment. Public endpoints require no API key. If Coinbase is unavailable, WOLF returns a data error rather than fabricating fallback prices. Prices are Coinbase venue prices, not a consolidated market-wide quote, and may differ from other exchanges. This is still paper execution only; no broker credentials or real order placement are connected.
+
+Data provider documentation: https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductticker and https://docs.cloud.coinbase.com/exchange/reference/exchangerestapi_getproductcandles
