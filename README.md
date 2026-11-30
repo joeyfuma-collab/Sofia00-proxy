@@ -37,3 +37,10 @@ Open http://localhost:3000. Local state persists in `.data/wolf.json`. Run `npm 
 4. Out-of-sample backtests including fees, slippage, drawdown and benchmarks.
 5. Telegram notifications after signal quality and user controls are validated.
 6. Any future live execution requires separate explicit opt-in, least-privilege credentials stored only as deployment secrets, strict order limits and an emergency kill switch. Never share secrets in chat or commit them to source control.
+
+## Bitcoin 15-minute research lab (v0.2 workstream)
+- New `POST /api/crypto/bitcoin-lab` endpoint produces 15m, 1h and 4h trend/RSI views, alignment gating and an EMA crossover backtest report.
+- Backtest applies configurable fixed round-trip fee/slippage assumptions and reports return, max drawdown, trade count, win rate and profit factor.
+- Dashboard includes a button to run the lab and display the report.
+- Current implementation still uses deterministic synthetic candles. The results are a software demonstration only, not evidence of edge or expected returns. Do not use its outputs for live trading.
+- The strategy is deliberately a baseline, not an autonomous execution agent. Next required work is a real timestamped market-data adapter, data-quality checks, walk-forward/out-of-sample evaluation, funding and liquidation modelling, and paper-forward testing.
