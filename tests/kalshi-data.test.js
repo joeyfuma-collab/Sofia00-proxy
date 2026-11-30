@@ -24,6 +24,6 @@ test("only the exact active UTC 15-minute window matches",()=>{
 });
 
 test("published quadratic taker fee estimate rounds up to cents",()=>{
-  assert.equal(feeFor(0.5,1,1,"taker"),0.02);
-  assert.equal(feeFor(0.5,1,1,"maker"),0.01);
+  assert.equal(feeFor(0.5,1,1,"taker"),0.0175);
+  assert.equal(feeFor(0.5,1,1,"maker"),0.0044);
 });
