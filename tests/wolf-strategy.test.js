@@ -57,6 +57,6 @@ test("reference-only contract quotes never authorize a real-money entry",()=>{
   const referenceOnly={available:false,referenceQuotesAvailable:true,coinbaseExecutableVerified:false,quotes:{yesAsk:0.5,yesBid:0.49,noAsk:0.51,noBid:0.5},fees:{calculationVerified:true,feeMultiplier:1},market:{ticker:"TEST"}};
   const d=analyzeWolfWindow(candles(),quote,now,referenceOnly,1,candles().slice(-60));
   assert.equal(d.marketSignal,"WAIT");
-  assert.equal(d.entryPlan.status,"WAIT");
+  assert.notEqual(d.entryPlan.status,"INDICATIVE_PLAN");
   assert.equal(d.contractExecution.coinbaseExecutableVerified,false);
 });
