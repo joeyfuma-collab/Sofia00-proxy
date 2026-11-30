@@ -50,11 +50,9 @@ if(activePlan&&activePlan.contractTicker===cm?.ticker&&activePlan.status==="INDI
  if(Number.isFinite(currentBid)&&currentBid>=activePlan.estimatedTargetExitBid)exitMessage="TARGET REACHED — consider SELLING now. The live reference bid has reached WOLF's profit target.";
  else if(Number.isFinite(currentBid)&&currentBid<=activePlan.estimatedStopExitBid)exitMessage="LOSS LIMIT REACHED — consider SELLING now. The live reference bid has reached WOLF's risk limit.";
  else if(Date.now()>=Date.parse(activePlan.latestExitTime))exitMessage="TIME TO EXIT — the final settlement minute is approaching. Review selling before the contract closes.";
- if(exitMessage){activePlan.exitAlerted=true;localStorage.setItem("wolfActivePlan",JSON.stringify(activePlan));planText="EXIT ALERT: "+exitMessage+"
-"+planText;sendAlert("WOLF exit reminder",exitMessage,"exit:"+activePlan.contractTicker+":"+activePlan.createdAt);}
+ if(exitMessage){activePlan.exitAlerted=true;localStorage.setItem("wolfActivePlan",JSON.stringify(activePlan));planText="EXIT ALERT: "+exitMessage+" "+planText;sendAlert("WOLF exit reminder",exitMessage,"exit:"+activePlan.contractTicker+":"+activePlan.createdAt);}
 }
 $("tradePlan").textContent=planText;
-const ce=d.contractExecution||{},cq=ce.quotes,cm=ce.market;
 $("contractStatus").textContent=ce.referenceQuotesAvailable?"LIVE KALSHI REFERENCE":"NOT VERIFIED";
 $("contractStatus").className=ce.available?"tag":"tag amber";
 $("contractDetails").textContent=cq&&cm?cm.title+" · "+cm.ticker+" · closes "+new Date(cm.closeTime).toLocaleTimeString()+" · YES bid/ask "+(cq.yesBid===null?"—":money(cq.yesBid))+" / "+(cq.yesAsk===null?"—":money(cq.yesAsk))+" · NO bid/ask "+(cq.noBid===null?"—":money(cq.noBid))+" / "+(cq.noAsk===null?"—":money(cq.noAsk)):"No verified active 15-minute contract quote.";
