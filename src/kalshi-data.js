@@ -9,7 +9,7 @@ async function getJson(path,ttl=0){
 }
 const num=v=>{const n=Number(v);return Number.isFinite(n)?n:null};
 const time=v=>{const n=Date.parse(v);return Number.isFinite(n)?n:null};
-const roundUpCent=n=>Math.ceil((n-1e-10)*100)/100;
+const roundUpCent=n=>Math.ceil((n-1e-12)*10000)/10000;
 const best=levels=>{
  if(!Array.isArray(levels)||!levels.length)return null;
  const valid=levels.map(x=>({price:num(x?.[0]),size:num(x?.[1])})).filter(x=>x.price!==null&&x.size!==null&&x.size>0);
