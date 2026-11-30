@@ -1,93 +1,39 @@
-# Sofia 00 — YouTube Audio Proxy (Packaged)
+# WOLF — Intelligence Workbench
 
-A tiny Node/Express proxy that streams audio from YouTube (and many other sites that yt-dlp supports) to the **Sofia 00 Beatmaker** so it can learn from URLs.
+Mobile-friendly foundation for a modular research platform covering crypto, equities and future sports forecasting.
 
-> ⚠️ Use only with content you’re allowed to analyze or sample.
+## v0.1.0 implemented
+- Dark command-center dashboard.
+- Technical analysis prototype: EMA 9/21, RSI 14, one-candle momentum and transparent heuristic score.
+- Independent paper risk gate with configurable risk budget, stop distance and max concurrent positions.
+- Simulated LONG/SHORT portfolio, open/close actions and persistent JSON ledger.
+- Decision activity log, API, Dockerfile and basic tests.
 
-## Features
-- `/fetchAudio?url=...` → streams best audio as MP3
-- `/probe?url=...` → quick format check (doesn’t stream)
-- `/health` + `/version`
-- CORS (configurable), optional token guard, and a basic rate limiter
-- Dockerfile included
+## Important limitations
+**SIMULATION ONLY.** There is no live brokerage, Coinbase, exchange, wallet or sportsbook integration. Market cards and candle series are deterministic demo data, not live prices. Confidence is a heuristic display, not a calibrated probability. This prototype is not a validated strategy and must not be used to place real trades. Sports forecasting, equity fundamentals, multi-agent orchestration, Telegram alerts and live market feeds are not implemented yet.
 
-## Prereqs
-- Node 18+
-- `yt-dlp` on the PATH
-- (Recommended) `ffmpeg` on the PATH (for transcoding by yt-dlp)
-
-On Ubuntu/Debian:
+## Run
+Requires Node.js 20+.
 ```bash
-sudo apt-get update
-sudo apt-get install -y yt-dlp ffmpeg
+npm install
+npm start
 ```
+Open http://localhost:3000. Local state persists in `.data/wolf.json`. Run `npm test`.
 
-macOS (Homebrew):
-```bash
-brew install yt-dlp ffmpeg
-```
+## API
+- GET /api/health
+- GET /api/dashboard
+- GET /api/market
+- POST /api/analyze with {"symbol":"BTC-USD"}
+- POST /api/paper/open with {"symbol":"BTC-USD","side":"LONG","quantity":0.001}
+- POST /api/paper/close/:id
+- PUT /api/settings
+- POST /api/reset
 
-Windows:
-- Install yt-dlp from the official releases, and ffmpeg from ffmpeg.org or winget.
-
-## Local Quick Start
-```bash
-npm i
-npm run start
-# default: http://localhost:3000
-```
-
-Test it:
-```bash
-curl -I "http://localhost:3000/fetchAudio?url=https://www.youtube.com/watch?v=XXXXXXXX"
-```
-
-## App Integration (Beatmaker)
-In the beatmaker app’s **Proxy** field, paste your proxy base URL:
-- Local: `http://<YOUR-IP>:3000`
-- Hosted: `https://your-yt-proxy.example.com`
-
-Then paste the YouTube URL into **Sample Source** or **Learn Bar** and press **Use as Sample** or **Learn**.
-
-The app will call:
-```
-GET /fetchAudio?url=<YOUTUBE_URL>
-```
-
-### Optional: Token
-Set `PROXY_TOKEN` in your environment, then add `X-Proxy-Token: <token>` header or `?token=<token>` to requests.
-
-## Environment Variables
-- `PORT` (default: 3000)
-- `ALLOW_ORIGINS` (default: `*`, comma-separated list to restrict CORS)
-- `PROXY_TOKEN` (default: none; if set, required)
-- `YTDLP_BIN` (default: `yt-dlp`)
-- `YTDLP_ARGS` (default: `-f bestaudio -o - --extract-audio --audio-format mp3`)
-- `RATE_LIMIT_WINDOW_MS` (default: 60000)
-- `RATE_LIMIT_MAX` (default: 60)
-
-## Deploy: Docker
-```
-docker build -t sofia00-proxy .
-docker run -p 3000:3000 --env PORT=3000 sofia00-proxy
-```
-
-## Deploy: Railway (or Render/Fly)
-1) Create a new service from this repo.
-2) Set environment variables as needed (e.g., `PROXY_TOKEN`).
-3) Ensure the build uses the provided Dockerfile (includes `yt-dlp` + `ffmpeg`).
-
-## Ngrok (share your local proxy)
-```bash
-ngrok http 3000
-# copy the https URL, paste it into the Beatmaker Proxy field
-```
-
-## Endpoints
-- `GET /health` → `{ ok: true }`
-- `GET /version` → `{ version: "1.0.0" }`
-- `GET /probe?url=...` → text output from `yt-dlp -F`
-- `GET /fetchAudio?url=...` → audio stream (audio/mpeg)
-
-## License
-MIT
+## Roadmap
+1. Timestamped market-data adapters and stale-data handling.
+2. Separate Crypto, Equity and Sports research agents.
+3. Independent risk supervisor able to veto every proposal.
+4. Out-of-sample backtests including fees, slippage, drawdown and benchmarks.
+5. Telegram notifications after signal quality and user controls are validated.
+6. Any future live execution requires separate explicit opt-in, least-privilege credentials stored only as deployment secrets, strict order limits and an emergency kill switch. Never share secrets in chat or commit them to source control.
