@@ -35,7 +35,7 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
  const microFast=microCloses.length>=21?ema(microCloses,9).at(-1):null,microSlow=microCloses.length>=21?ema(microCloses,21).at(-1):null;
  const microDirection=microFast===null?"UNKNOWN":microFast>microSlow?"UP":microFast<microSlow?"DOWN":"FLAT";
  const microUp=microDirection==="UP",microDown=microDirection==="DOWN";
- const marketSignal=!fresh?"WAIT":higher&&microUp?"BUY UP":lower&&microDown?"BUY DOWN":"WAIT";
+ const directionalSignal=!fresh?"WAIT":higher&&microUp?"BUY UP":lower&&microDown?"BUY DOWN":"WAIT";
  const direction=higher?"UP":lower?"DOWN":"NEUTRAL";
  const reasons=[];
  if(!trendUp&&!trendDown)reasons.push("The short trend and momentum do not agree yet.");
@@ -44,7 +44,10 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
  if(!fresh)reasons.push("The latest Coinbase price is out of date.");
  if(microDirection==="UNKNOWN")reasons.push("There is not enough one-minute price history to time an entry.");
  else if((higher&&!microUp)||(lower&&!microDown))reasons.push("The last few minutes have not confirmed the 15-minute direction.");
- const plan=marketSignal==="WAIT"?{status:"WAIT",reason:"No clear entry signal right now."}:makePlan(direction,contract,budget,currentEnd,now);
+ const candidatePlan=directionalSignal==="WAIT"?{status:"WAIT",reason:"No clear entry signal right now."}:makePlan(direction,contract,budget,currentEnd,now);
+ const marketSignal=candidatePlan.status==="INDICATIVE_PLAN"?directionalSignal:"WAIT";
+ const plan=candidatePlan;
+ if(directionalSignal!=="WAIT"&&plan.status!=="INDICATIVE_PLAN")reasons.push("The chart points "+direction.toLowerCase()+", but live contract prices or fee details are not ready for a safe estimate.");
  const currentWindowEnd=new Date(currentEnd).toISOString(),exitPlan=plan.status==="INDICATIVE_PLAN"?{status:"INDICATIVE",targetRoiPercent:plan.targetRoiPercent,stopLossRoiPercent:plan.stopLossRoiPercent,targetExitBid:plan.estimatedTargetExitBid,stopExitBid:plan.estimatedStopExitBid,latestExitTime:plan.latestExitTime}: {status:"UNAVAILABLE",reason:plan.reason};
  const agents=[
   {name:"TREND",stance:trend,detail:trend==="UP"?"Bitcoin's recent average price is above its slower average.":trend==="DOWN"?"Bitcoin's recent average price is below its slower average.":"The short-term averages are almost level."},
@@ -55,6 +58,7 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
  ];
  let commentary;
  if(!fresh)commentary="I can't give you a fresh call yet. The live Bitcoin price is out of date, so I'm waiting for a clean update.";
+ else if(marketSignal==="WAIT"&&directionalSignal!=="WAIT")commentary="Bitcoin is leaning "+direction.toLowerCase()+", but I can't confirm the contract price and fees well enough to give you an entry. Don't buy yet. I'll keep checking.";
  else if(marketSignal==="WAIT")commentary="I'm waiting. The bigger 15-minute move and the last few minutes aren't lining up clearly enough yet. I don't want to rush you into a trade. "+(reasons[0]||"I'll check again shortly");
  else if(plan.status==="INDICATIVE_PLAN")commentary="Bitcoin is leaning "+(direction==="UP"?"up":"down")+", and the recent momentum agrees. I found a matching 15-minute contract and worked out an estimated plan using its current public prices. Check the price and fee shown by Coinbase before you enter. I'll keep watching for the exit target, the loss limit, or another fresh setup.";
  else commentary="Bitcoin is leaning "+(direction==="UP"?"up":"down")+", but I can't confirm a safe contract price and fee yet. Don't enter based on the Bitcoin chart alone. I'll keep checking and tell you when the contract information is ready.";
