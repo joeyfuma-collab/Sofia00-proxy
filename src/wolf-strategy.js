@@ -48,6 +48,7 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
  const upVotes=consensusAgents.filter(a=>a.vote==="UP").length,downVotes=consensusAgents.filter(a=>a.vote==="DOWN").length;
  const consensusDirection=upVotes>=4?"UP":downVotes>=4?"DOWN":"NEUTRAL";
  const consensusCount=Math.max(upVotes,downVotes);
+ Object.assign(directionalOutlook,{direction:consensusDirection,label:consensusDirection==="UP"?"BULLISH OUTLOOK":consensusDirection==="DOWN"?"BEARISH OUTLOOK":"NO CLEAR DIRECTION",strength:consensusDirection==="NEUTRAL"?"NO CONSENSUS":consensusCount+"/5 AGREE",detail:consensusDirection==="UP"?"Four or more specialist checks agree Bitcoin is leaning upward.":consensusDirection==="DOWN"?"Four or more specialist checks agree Bitcoin is leaning downward.":"The five specialists are split; there is no four-of-five agreement."});
  const consensusLabel=consensusDirection==="UP"?"BULLISH CONSENSUS":consensusDirection==="DOWN"?"BEARISH CONSENSUS":"NO CONSENSUS";
  const atrNow=atr(candles),spot=Number(quote?.price);
  const predictionSetup=fresh&&consensusDirection!=="NEUTRAL"&&Number.isFinite(atrNow)&&atrNow>0?{
