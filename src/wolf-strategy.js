@@ -95,7 +95,7 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
   {name:"VOLUME SPECIALIST",stance:volumeVote==="NEUTRAL"?"LOW / MIXED PARTICIPATION":volumeVote+" VOLUME CONFIRMATION",detail:"Completed 15-minute volume is "+round(volRatio,2)+" times its recent average; candle direction "+candleDirection+"."},
   {name:"ORDER FLOW SPECIALIST",stance:flowUsable?flowDirection+" AGGRESSION":"NO RELIABLE TAPE",detail:flowUsable?"Last 60 seconds: taker-initiated buyers "+round(marketFlow.buyPercent,1)+"%, sellers "+round(marketFlow.sellPercent,1)+"%.":"The last-60-second sample is unavailable or too small."},
   {name:"RISK CHECK",stance:contract?.coinbaseExecutableVerified===true?"EXECUTION DATA VERIFIED":"BLOCKED",detail:contract?.coinbaseExecutableVerified===true?"Checking live executable contract prices and fees.":"Coinbase executable contract prices and fees are not verified, so WOLF blocks real-money entry instructions."},
-  {name:"CHIEF STRATEGIST",stance:consensusLabel+" · "+consensusCount+"/5",detail:consensusDirection==="NEUTRAL"?"The specialists are split; no four-of-five agreement yet.":"The specialists agree on "+consensusDirection.toLowerCase()+". This is a forecast, not a guarantee."}
+  {name:"CHIEF STRATEGIST",stance:consensusLabel+" · "+consensusCount+"/7",detail:consensusDirection==="NEUTRAL"?"The specialists are split; fewer than five of seven agree.":"At least five of seven specialists agree on "+consensusDirection.toLowerCase()+". This is a forecast, not a guarantee."}
  ];
  let commentary;
  if(!fresh)commentary="I can't give you a fresh call yet. The live Bitcoin price is out of date, so I'm waiting for a clean update.";
