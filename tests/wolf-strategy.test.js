@@ -19,7 +19,7 @@ test("WOLF creates a complete BTC 15m analysis with specialist checks",()=>{
   assert.equal(d.window.startMs,Date.UTC(2026,10,30,12,0));
   assert.equal(d.window.endMs,Date.UTC(2026,10,30,12,15));
   assert.equal(d.window.secondsRemaining,450);
-  assert.equal(d.agents.length,7);
+  assert.equal(d.agents.length,9);
   assert.ok(Number.isFinite(d.indicators.rsi));
   assert.ok(d.indicators.fibonacci);
   assert.equal(d.contractExecution.available,false);
@@ -30,6 +30,8 @@ test("WOLF creates a complete BTC 15m analysis with specialist checks",()=>{
   assert.ok(d.agents.some(a=>a.name==="SCALP TIMING"));
   assert.ok(d.agents.some(a=>a.name==="RISK CHECK"));
   assert.ok(d.agents.some(a=>a.name==="CHIEF STRATEGIST"));
+  assert.ok(d.agents.some(a=>a.name==="ORDER FLOW SPECIALIST"));
+  assert.ok(d.agents.some(a=>a.name==="VOLUME SPECIALIST"));
   assert.equal(d.exitPlan.status,"UNAVAILABLE");
 });
 test("stale or absent Coinbase quote blocks any directional setup",()=>{
