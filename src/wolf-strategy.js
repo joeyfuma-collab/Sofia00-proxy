@@ -38,8 +38,28 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
  const microFast=microCloses.length>=21?ema(microCloses,9).at(-1):null,microSlow=microCloses.length>=21?ema(microCloses,21).at(-1):null;
  const microDirection=microFast===null?"UNKNOWN":microFast>microSlow?"UP":microFast<microSlow?"DOWN":"FLAT";
  const microUp=microDirection==="UP",microDown=microDirection==="DOWN";
- const directionalSignal=!fresh?"WAIT":higher&&microUp?"BUY UP":lower&&microDown?"BUY DOWN":"WAIT";
- const direction=higher?"UP":lower?"DOWN":"NEUTRAL";
+ const consensusAgents=[
+  {name:"TREND",vote:trend==="UP"?"UP":trend==="DOWN"?"DOWN":"NEUTRAL",reason:"EMA 9 versus EMA 21"},
+  {name:"MOMENTUM",vote:m.trend,reason:"MACD momentum"},
+  {name:"STRUCTURE",vote:s.label==="MOVING UP"?"UP":s.label==="MOVING DOWN"?"DOWN":"NEUTRAL",reason:"Recent highs and lows"},
+  {name:"RSI",vote:r>=52&&r<=72?"UP":r<=48&&r>=28?"DOWN":"NEUTRAL",reason:"RSI pressure"},
+  {name:"1-MINUTE",vote:microDirection==="UP"?"UP":microDirection==="DOWN"?"DOWN":"NEUTRAL",reason:"Short-term confirmation"}
+ ];
+ const upVotes=consensusAgents.filter(a=>a.vote==="UP").length,downVotes=consensusAgents.filter(a=>a.vote==="DOWN").length;
+ const consensusDirection=upVotes>=4?"UP":downVotes>=4?"DOWN":"NEUTRAL";
+ const consensusCount=Math.max(upVotes,downVotes);
+ const consensusLabel=consensusDirection==="UP"?"BULLISH CONSENSUS":consensusDirection==="DOWN"?"BEARISH CONSENSUS":"NO CONSENSUS";
+ const atrNow=atr(candles),spot=Number(quote?.price);
+ const predictionSetup=fresh&&consensusDirection!=="NEUTRAL"&&Number.isFinite(atrNow)&&atrNow>0?{
+  status:"PREDICTION SETUP",side:consensusDirection,entryTime:new Date(now).toISOString(),entryBtcPrice:round(spot,2),
+  targetBtcPrice:round(spot+(consensusDirection==="UP"?1:-1)*atrNow*.8,2),
+  invalidationBtcPrice:round(spot+(consensusDirection==="UP"?-1:1)*atrNow*.6,2),
+  reviewBy:new Date(currentEnd-60000).toISOString(),votes:consensusCount,totalAgents:5,
+  explanation:"At least four of five specialist checks agree on this direction.",
+  roiAvailable:false,roiNote:"BTC price forecast only. Contract ROI requires verified executable contract prices and fees."
+ };
+ const directionalSignal=!fresh?"WAIT":consensusDirection==="UP"?"BUY UP":consensusDirection==="DOWN"?"BUY DOWN":"WAIT";
+ const direction=consensusDirection;
  const reasons=[];
  if(!trendUp&&!trendDown)reasons.push("The short trend and momentum do not agree yet.");
  if(!rsiOk)reasons.push("Bitcoin has moved too far too fast for a fresh entry.");
@@ -59,7 +79,7 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
   {name:"MARKET STRUCTURE",stance:s.label,detail:s.label==="MOVING UP"?"Recent highs and lows are both rising.":s.label==="MOVING DOWN"?"Recent highs and lows are both falling.":"Recent highs and lows do not show a clear direction."},
   {name:"SCALP TIMING",stance:microDirection,detail:microDirection==="UP"||microDirection==="DOWN"?"One-minute averages show short-term direction; this alone does not authorize an entry.":"Short-term timing is unclear."},
   {name:"RISK CHECK",stance:contract?.coinbaseExecutableVerified===true?"EXECUTION DATA VERIFIED":"BLOCKED",detail:contract?.coinbaseExecutableVerified===true?"Checking live executable contract prices and fees.":"Coinbase executable contract prices and fees are not verified, so WOLF blocks real-money entry instructions."},
-  {name:"CHIEF STRATEGIST",stance:marketSignal,detail:marketSignal==="WAIT"?"No trade is authorized. Wait for aligned signals and verified Coinbase execution data.":"All required checks passed for this setup."}
+  {name:"CHIEF STRATEGIST",stance:consensusLabel+" · "+consensusCount+"/5",detail:consensusDirection==="NEUTRAL"?"The specialists are split; no four-of-five agreement yet.":"The specialists agree on "+consensusDirection.toLowerCase()+". This is a forecast, not a guarantee."}
  ];
  let commentary;
  if(!fresh)commentary="I can't give you a fresh call yet. The live Bitcoin price is out of date, so I'm waiting for a clean update.";
@@ -68,5 +88,5 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
  else if(plan.status==="INDICATIVE_PLAN")commentary="Bitcoin is leaning "+(direction==="UP"?"up":"down")+", and the recent momentum agrees. I found a matching 15-minute contract and worked out an estimated plan using its current public prices. Check the price and fee shown by Coinbase before you enter. I'll keep watching for the exit target, the loss limit, or another fresh setup.";
  else commentary="Bitcoin is leaning "+(direction==="UP"?"up":"down")+", but I can't confirm a safe contract price and fee yet. Don't enter based on the Bitcoin chart alone. I'll keep checking and tell you when the contract information is ready.";
  const executionReason=contract?.reason||"The live contract price is not available.";
- return {symbol:"BTC-USD",action:"WAIT",marketSignal,tradeStatus:plan.status,marketBias:direction,trendState,directionalOutlook,spotPrice:Number(quote.price),quoteAsOf:quote.marketTime||quote.receivedAt,quoteReceivedAt:quote.receivedAt,quoteAgeMs:quoteAge,feedFresh:fresh,source:"COINBASE EXCHANGE PUBLIC REST",generatedAt:new Date(now).toISOString(),window:{start:new Date(currentStart).toISOString(),end:currentWindowEnd,startMs:currentStart,endMs:currentEnd,secondsRemaining:Math.max(0,Math.ceil((currentEnd-now)/1000))},decision:"WAIT",directionBias:direction,marketAlignment:higher?"BULLISH":lower?"BEARISH":"MIXED",indicators:{rsi:round(r,1),ema9:round(fast.at(-1)),ema21:round(slow.at(-1)),macd:m,atr15m:round(atr(candles)),volumeRatio:round(volRatio,2),structure:s,fibonacci:fib,support:round(Math.min(...candles.slice(-32).map(c=>c.low))),resistance:round(Math.max(...candles.slice(-32).map(c=>c.high)))},agents,oneMinuteCheck:{direction:microDirection,latestClosedCandle:microCandles?.at(-1)?.time??null},contractExecution:{available:false,source:contract?.source||"KALSHI PUBLIC MARKET DATA",referenceQuotesAvailable:contract?.referenceQuotesAvailable===true,coinbaseExecutableVerified:false,reason:executionReason,market:contract?.market||null,quotes:contract?.quotes||null,settlement:contract?.settlement||null,fees:contract?.fees||null},entryPlan:plan,exitPlan,commentary,instructions:commentary,analysisReasons:reasons,candles:candles.slice(-100),latestClosedCandle:last.time,disclaimer:"Rule-based analysis, not guaranteed predictions. Contract prices and fees are indicative until confirmed in Coinbase. Manual execution only; WOLF never places orders."};
+ return {symbol:"BTC-USD",action:"WAIT",marketSignal,consensus:{direction:consensusDirection,label:consensusLabel,votes:consensusCount,total:5,agents:consensusAgents},predictionSetup,tradeStatus:plan.status,marketBias:direction,trendState,directionalOutlook,spotPrice:Number(quote.price),quoteAsOf:quote.marketTime||quote.receivedAt,quoteReceivedAt:quote.receivedAt,quoteAgeMs:quoteAge,feedFresh:fresh,source:"COINBASE EXCHANGE PUBLIC REST",generatedAt:new Date(now).toISOString(),window:{start:new Date(currentStart).toISOString(),end:currentWindowEnd,startMs:currentStart,endMs:currentEnd,secondsRemaining:Math.max(0,Math.ceil((currentEnd-now)/1000))},decision:"WAIT",directionBias:direction,marketAlignment:higher?"BULLISH":lower?"BEARISH":"MIXED",indicators:{rsi:round(r,1),ema9:round(fast.at(-1)),ema21:round(slow.at(-1)),macd:m,atr15m:round(atr(candles)),volumeRatio:round(volRatio,2),structure:s,fibonacci:fib,support:round(Math.min(...candles.slice(-32).map(c=>c.low))),resistance:round(Math.max(...candles.slice(-32).map(c=>c.high)))},agents,oneMinuteCheck:{direction:microDirection,latestClosedCandle:microCandles?.at(-1)?.time??null},contractExecution:{available:false,source:contract?.source||"KALSHI PUBLIC MARKET DATA",referenceQuotesAvailable:contract?.referenceQuotesAvailable===true,coinbaseExecutableVerified:false,reason:executionReason,market:contract?.market||null,quotes:contract?.quotes||null,settlement:contract?.settlement||null,fees:contract?.fees||null},entryPlan:plan,exitPlan,commentary,instructions:commentary,analysisReasons:reasons,candles:candles.slice(-100),latestClosedCandle:last.time,disclaimer:"Rule-based analysis, not guaranteed predictions. Contract prices and fees are indicative until confirmed in Coinbase. Manual execution only; WOLF never places orders."};
 }
