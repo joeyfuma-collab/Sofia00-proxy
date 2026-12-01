@@ -68,7 +68,7 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
  if(!fresh)reasons.push("The latest Coinbase price is out of date.");
  if(microDirection==="UNKNOWN")reasons.push("There is not enough one-minute price history to time an entry.");
  else if((higher&&!microUp)||(lower&&!microDown))reasons.push("The last few minutes have not confirmed the 15-minute direction.");
- const candidatePlan=directionalSignal==="WAIT"?{status:"WAIT",reason:"No clear entry signal right now."}:makePlan(direction,contract,budget,currentEnd,now);
+ const candidatePlan=directionalSignal==="WAIT"?{status:"WAIT",reason:"No four-of-five directional consensus right now."}:(()=>{const p=makePlan(direction,contract,budget,currentEnd,now);return p.status==="INDICATIVE_PLAN"?p:{status:"WAIT",reason:p.reason||"Verified executable contract prices and fees are not available."}})();
  const marketSignal=candidatePlan.status==="INDICATIVE_PLAN"&&contract?.available===true&&contract?.coinbaseExecutableVerified===true?directionalSignal:"WAIT";
  const plan=candidatePlan;
  if(directionalSignal!=="WAIT"&&plan.status!=="INDICATIVE_PLAN")reasons.push("The chart points "+direction.toLowerCase()+", but live contract prices or fee details are not ready for a safe estimate.");
