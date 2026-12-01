@@ -58,7 +58,7 @@ export function analyzeWolfWindow(candles,quote,now=Date.now(),contract=null,bud
   reviewBy:new Date(currentEnd-60000).toISOString(),votes:consensusCount,totalAgents:5,
   explanation:"At least four of five specialist checks agree on this direction.",
   roiAvailable:false,roiNote:"BTC price forecast only. Contract ROI requires verified executable contract prices and fees."
- };
+ }:null;
  const directionalSignal=!fresh?"WAIT":consensusDirection==="UP"?"BUY UP":consensusDirection==="DOWN"?"BUY DOWN":"WAIT";
  const direction=consensusDirection;
  const reasons=[];
