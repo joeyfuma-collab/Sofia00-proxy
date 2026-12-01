@@ -11,3 +11,5 @@
 .trend-status{display:inline-flex;margin:10px 0 2px;padding:7px 11px;border:1px solid var(--line);border-radius:5px;font-size:12px;font-weight:850;letter-spacing:.8px}.trend-status.up{color:var(--green);border-color:#52733b}.trend-status.down{color:var(--red);border-color:#854747}.trend-status.neutral{color:var(--amber)}
 
 #executionDetails{display:none}.trend-explanation{color:#c0cad3;font-size:12px;margin:3px 0 10px}.outlook{display:block;padding:10px 12px;border:1px solid var(--line);border-radius:5px;font-weight:800;font-size:13px;margin:8px 0;color:var(--amber)}.outlook.up{color:var(--green);border-color:#52733b}.outlook.down{color:var(--red);border-color:#854747}
+
+.prediction-plan{margin:12px 0;padding:14px;background:#0b131a;border:1px solid var(--line);border-left:3px solid var(--amber);border-radius:6px;color:#dce5ec;font-size:12px;line-height:1.7;white-space:pre-line}.prediction-plan.up{border-left-color:var(--green)}.prediction-plan.down{border-left-color:var(--red)}.prediction-plan b{color:var(--text)}
