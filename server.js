@@ -26,18 +26,18 @@ app.get("/api/wolf/contract",wrap(()=>getBtc15mContract()));
 app.get("/api/wolf/analyze",wrap(async()=>{
  const [data,micro,quote,contract,depth]=await Promise.all([getCandles("BTC-USD",{count:360}),getCandles("BTC-USD",{granularity:60,count:180}),getTicker("BTC-USD"),getBtc15mContract(),getMarketDepth("BTC-USD")]);
  const snapshot=store.snapshot(),resolved=snapshot.decisions.filter(x=>x.type==="WOLF_AGENT_FORECAST"&&x.resolved),agentPerformance={};
- for(const name of ["TREND","MOMENTUM","STRUCTURE","RSI","1-MINUTE"]){const rows=resolved.filter(x=>x.agent===name).slice(-100);agentPerformance[name]={samples:rows.length,accuracy:rows.length?rows.filter(x=>x.correct).length/rows.length:0};}
- const result=analyzeWolfWindow(data.candles,quote,Date.now(),contract,snapshot.settings.contractBudget,micro.candles,agentPerformance);
+ for(const name of ["TREND","MOMENTUM","STRUCTURE","RSI","VOLUME","ORDER FLOW","1-MINUTE"]){const rows=resolved.filter(x=>x.agent===name&&x.outcome!=="FLAT").slice(-100);agentPerformance[name]={samples:rows.length,accuracy:rows.length?rows.filter(x=>x.correct).length/rows.length:0};}
+ const result=analyzeWolfWindow(data.candles,quote,Date.now(),contract,snapshot.settings.contractBudget,micro.candles,agentPerformance,depth);
  let learning;
  store.update(s=>{
-  for(const row of s.decisions){if(row.type==="WOLF_AGENT_FORECAST"&&!row.resolved&&Date.now()>=Date.parse(row.windowEnd)){const change=quote.price-row.entryBtcPrice;row.exitBtcPrice=quote.price;row.correct=row.side==="UP"?change>0:change<0;row.outcomePct=(change/row.entryBtcPrice)*(row.side==="UP"?100:-100);row.resolved=true;row.resolvedAt=new Date().toISOString();}}
+  for(const row of s.decisions){if(row.type==="WOLF_AGENT_FORECAST"&&!row.resolved&&Date.now()>=Date.parse(row.windowEnd)){const change=quote.price-row.entryBtcPrice;row.exitBtcPrice=quote.price;row.outcomePct=(change/row.entryBtcPrice)*100;row.outcome=Math.abs(row.outcomePct)<0.02?"FLAT":change>0?"UP":"DOWN";row.correct=row.outcome!=="FLAT"&&row.side===row.outcome;row.resolved=true;row.resolvedAt=new Date().toISOString();}}
   const key=result.window.start;
-  for(const agent of result.consensus.agents){if(agent.vote!=="NEUTRAL"&&!s.decisions.some(x=>x.type==="WOLF_AGENT_FORECAST"&&x.windowStart===key&&x.agent===agent.name)){s.decisions.push({type:"WOLF_AGENT_FORECAST",agent:agent.name,side:agent.vote,entryBtcPrice:result.spotPrice,windowStart:key,windowEnd:result.window.end,createdAt:result.generatedAt,resolved:false});}}
+  for(const agent of result.consensus.agents){if(agent.vote!=="NEUTRAL"&&!s.decisions.some(x=>x.type==="WOLF_AGENT_FORECAST"&&x.windowStart===key&&x.agent===agent.name)){s.decisions.push({type:"WOLF_AGENT_FORECAST",agent:agent.name,side:agent.vote,entryBtcPrice:result.spotPrice,windowStart:key,windowEnd:result.window.end,createdAt:result.generatedAt,resolved:false,benchmark:"COINBASE_SPOT_PROXY"});}}
   if(!s.decisions.some(x=>x.type==="WOLF_15M_WINDOW"&&x.windowStart===key))s.decisions.push({type:"WOLF_15M_WINDOW",symbol:"BTC-USD",windowStart:key,directionBias:result.directionBias,decision:result.decision,createdAt:result.generatedAt,source:result.source});
   if(s.decisions.length>2000)s.decisions=s.decisions.slice(-2000);
   const done=s.decisions.filter(x=>x.type==="WOLF_AGENT_FORECAST"&&x.resolved);
-  learning={status:"FORWARD_TESTING",resolvedForecasts:done.length,agents:{}};
-  for(const name of ["TREND","MOMENTUM","STRUCTURE","RSI","1-MINUTE"]){const rows=done.filter(x=>x.agent===name).slice(-100);learning.agents[name]={samples:rows.length,accuracyPct:rows.length?+(rows.filter(x=>x.correct).length/rows.length*100).toFixed(1):null,weight:agentPerformance[name]?.samples>=20?result.consensus.agents.find(a=>a.name===name)?.weight:1};}
+  learning={status:"FORWARD_TESTING",resolvedForecasts:done.length,benchmark:"COINBASE SPOT DIRECTION PROXY — NOT CF BENCHMARKS BRTI SETTLEMENT",storage:"LOCAL JSON FILE — RENDER FREE FILESYSTEM IS EPHEMERAL; HISTORY CAN RESET ON REDEPLOY OR RESTART",durable:false,agents:{}};
+  for(const name of ["TREND","MOMENTUM","STRUCTURE","RSI","VOLUME","ORDER FLOW","1-MINUTE"]){const rows=done.filter(x=>x.agent===name),decisive=rows.filter(x=>x.outcome!=="FLAT").slice(-100);learning.agents[name]={samples:decisive.length,flatOutcomes:rows.filter(x=>x.outcome==="FLAT").length,accuracyPct:decisive.length?+(decisive.filter(x=>x.correct).length/decisive.length*100).toFixed(1):null,weight:agentPerformance[name]?.samples>=30?result.consensus.agents.find(a=>a.name===name)?.weight:1};}
  });
  return {...result,agentLearning:learning,strategyLab:runStrategyLab(data.candles),microCandles:micro.candles.slice(-180),marketFlow:depth};
 }));
